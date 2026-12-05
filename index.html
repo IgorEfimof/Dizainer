@@ -2123,6 +2123,7 @@ const AI_BG_REMOVAL = {
     this.isProcessing = true;
     showAIOverlay(true);
     updateAIProgress(0, 'Инициализация AI...');
+    let objectUrl = null;
     try {
       let source = imageSource;
       if (imageSource instanceof HTMLImageElement) {
@@ -2135,12 +2136,12 @@ const AI_BG_REMOVAL = {
       updateAIProgress(10, 'Обработка нейросетью...');
       const blob = await imglyRemoveBackground(source, this.config);
       updateAIProgress(90, 'Финализация...');
-      const url = URL.createObjectURL(blob);
+      objectUrl = URL.createObjectURL(blob);
       const img = new Image();
       await new Promise((resolve, reject) => {
         img.onload = resolve;
         img.onerror = reject;
-        img.src = url;
+        img.src = objectUrl;
       });
       updateAIProgress(100, 'Готово!');
       setTimeout(() => showAIOverlay(false), 500);
@@ -2152,6 +2153,8 @@ const AI_BG_REMOVAL = {
       this.isProcessing = false;
       showToast('AI не смог обработать фото. Используется ручной режим.', 'error');
       return null;
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     }
   }
 };
