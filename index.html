@@ -5998,41 +5998,59 @@ async function batchExport(){
   const progressEl = $('exportProgress');
   const barEl = $('exportProgressBar');
   const statusEl = $('exportStatus');
-  progressEl.style.display = 'block';
-  const format = $('exportFormat').value;
-  const quality = parseInt($('exportQuality').value)/100;
-  const mimeType = format==='png'?'image/png':format==='webp'?'image/webp':'image/jpeg';
-  const ext = format==='png'?'png':format==='webp'?'webp':'jpg';
-  const baseName = ($('exportFilename').value||'product').trim();
-  const tasks = [];
-  State.selectedMPs.forEach(mpKey => {
-    const cfg = MP_CONFIG[mpKey];
-    cfg.sizes.forEach((sz,idx) => {
-      tasks.push({mp:mpKey, mpName:cfg.name, size:sz, index:idx});
-    });
-  });
-  const totalTasks = tasks.length;
   let completed = 0;
-  for(const task of tasks){
-    barEl.style.width = Math.round(completed/totalTasks*100)+'%';
-    statusEl.textContent = `Экспорт ${completed+1}/${totalTasks}: ${task.mpName} — ${task.size.label}`;
-    setStatus(`Экспорт ${completed+1}/${totalTasks}...`, 'warning');
-    await renderForSize(task.size.w, task.size.h);
-    const blob = await canvasToBlob($('mainCanvas'), mimeType, quality);
-    if(blob){
-      const fname = `${baseName}_${task.mp}_${task.index+1}_${task.size.w}x${task.size.h}.${ext}`;
-      downloadBlob(blob, fname);
-      addToHistory(fname, blob.size, task.size.w, task.size.h);
+  let failed = 0;
+  progressEl.style.display = 'block';
+  try {
+    const format = $('exportFormat').value;
+    const quality = parseInt($('exportQuality').value)/100;
+    const mimeType = format==='png'?'image/png':format==='webp'?'image/webp':'image/jpeg';
+    const ext = format==='png'?'png':format==='webp'?'webp':'jpg';
+    const baseName = ($('exportFilename').value||'product').trim();
+    const tasks = [];
+    State.selectedMPs.forEach(mpKey => {
+      const cfg = MP_CONFIG[mpKey];
+      if(cfg && Array.isArray(cfg.sizes)){
+        cfg.sizes.forEach((sz,idx) => tasks.push({mp:mpKey, mpName:cfg.name, size:sz, index:idx}));
+      }
+    });
+    const totalTasks = tasks.length;
+    if(!totalTasks) throw new Error('Не найдены размеры для экспорта');
+    for(const task of tasks){
+      statusEl.textContent = `Экспорт ${completed+failed+1}/${totalTasks}: ${task.mpName} — ${task.size.label}`;
+      setStatus(`Экспорт ${completed+failed+1}/${totalTasks}...`, 'warning');
+      try {
+        await renderForSize(task.size.w, task.size.h);
+        const blob = await canvasToBlob($('mainCanvas'), mimeType, quality);
+        if(!blob) throw new Error('Не удалось создать файл');
+        const fname = `${baseName}_${task.mp}_${task.index+1}_${task.size.w}x${task.size.h}.${ext}`;
+        downloadBlob(blob, fname);
+        addToHistory(fname, blob.size, task.size.w, task.size.h);
+        completed++;
+      } catch(err) {
+        console.error('Ошибка пакетного экспорта:', task, err);
+        failed++;
+      }
+      barEl.style.width = Math.round((completed+failed)/totalTasks*100)+'%';
     }
-    completed++;
-    barEl.style.width = Math.round(completed/totalTasks*100)+'%';
+    statusEl.textContent = failed
+      ? `Готово: ${completed} файлов, ошибок: ${failed}`
+      : `✅ Готово! Файлов: ${completed}`;
+    showToast(failed
+      ? `Пакетный экспорт: ${completed} готово, ошибок: ${failed}`
+      : `Пакетный экспорт завершён: ${completed} файлов`, failed ? 'warning' : 'success');
+    setStatus(failed ? 'Завершено с ошибками' : 'Готово', failed ? 'warning' : 'success');
+  } catch(err) {
+    console.error(err);
+    statusEl.textContent = 'Ошибка пакетного экспорта: ' + err.message;
+    showToast('Ошибка пакетного экспорта: ' + err.message, 'error');
+    setStatus('Ошибка', 'error');
+  } finally {
+    try { await renderForSize(State.canvasW, State.canvasH); }
+    catch(err) { console.error('Не удалось восстановить размер холста:', err); }
+    exporting = false;
+    setTimeout(()=>{progressEl.style.display='none';barEl.style.width='0';},5000);
   }
-  await renderForSize(State.canvasW, State.canvasH);
-  statusEl.textContent = `✅ Готово! Файлов: ${totalTasks}`;
-  showToast(`Пакетный экспорт завершён: ${totalTasks} файлов`,'success');
-  setStatus('Готово');
-  exporting = false;
-  setTimeout(()=>{progressEl.style.display='none';barEl.style.width='0';},3000);
 }
 
 function renderForSize(w, h){
@@ -6057,8 +6075,15 @@ function canvasToBlob(canvas, type, quality){
 function downloadBlob(blob, filename){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url;a.download = filename;a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{
+    if(a.parentNode) a.parentNode.removeChild(a);
+    URL.revokeObjectURL(url);
+  },1500);
 }
 
 async function copyToClipboard(){
