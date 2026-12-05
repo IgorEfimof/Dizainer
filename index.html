@@ -6192,52 +6192,66 @@ function loadProjectModal(){
   $('loadProjectModal').classList.add('open');
 }
 
-function loadProjectFromFile(e){
+async function loadProjectFromFile(e){
   const file = e.target.files[0];
   if(!file) return;
+  const previousState = {...State};
   const reader = new FileReader();
-  reader.onload = function(ev){
+  reader.onload = async function(ev){
     try{
       const project = JSON.parse(ev.target.result);
-      if(!project.state){throw new Error('Invalid project file')}
+      if(!project || !project.state){throw new Error('Некорректный файл проекта')}
       const s = project.state;
+      const imageSources = [
+        ['mainImageSrc', 'mainImage', 'основное изображение'],
+        ['bgPhotoSrc', 'bgPhotoImage', 'фоновое изображение'],
+        ['refBgImageSrc', 'refBgImage', 'эталонное изображение фона'],
+        ['tapProcessedSrc', 'tapProcessedImage', 'обработанное изображение']
+      ];
+      const loadedImages = {};
+      await Promise.all(imageSources.map(([sourceKey, stateKey, label]) => new Promise((resolve, reject) => {
+        if(!s[sourceKey]){
+          loadedImages[stateKey] = null;
+          resolve();
+          return;
+        }
+        const img = new Image();
+        img.onload = () => { loadedImages[stateKey] = img; resolve(); };
+        img.onerror = () => reject(new Error('Не удалось загрузить ' + label));
+        img.src = s[sourceKey];
+      })));
+
       Object.keys(s).forEach(k => {
-        if(k!=='mainImageSrc'&&k!=='bgPhotoSrc'&&k!=='tapProcessedSrc'&&k!=='refBgImageSrc'){
+        if(!imageSources.some(([sourceKey]) => sourceKey === k)){
           State[k] = s[k];
         }
       });
-      const promises = [];
-      if(s.mainImageSrc){
-        promises.push(new Promise(res=>{
-          const img=new Image();
-          img.onload=()=>{
-            State.mainImage=img;
-            processImagePipeline(img);
-            res();
-          };
-          img.src=s.mainImageSrc;
-        }));
+      State.bgPhotoImage = loadedImages.bgPhotoImage;
+      State.refBgImage = loadedImages.refBgImage;
+      State.mainImage = loadedImages.mainImage;
+      if(State.mainImage){
+        await processImagePipeline(State.mainImage);
+      } else {
+        State.aiProcessedImage = null;
+        State.processedImageData = null;
+        State.processedCanvas = null;
+        State.studioProcessedCanvas = null;
+        State.autoCroppedImage = null;
+        State.tapProcessedImage = null;
       }
-      if(s.bgPhotoSrc){
-        promises.push(new Promise(res=>{
-          const img=new Image();img.onload=()=>{State.bgPhotoImage=img;res()};img.src=s.bgPhotoSrc;
-        }));
-      }
-      if(s.refBgImageSrc){
-        promises.push(new Promise(res=>{
-          const img=new Image();img.onload=()=>{State.refBgImage=img;res()};img.src=s.refBgImageSrc;
-        }));
-      }
-      Promise.all(promises).then(()=>{
-        syncUIFromState();
-        renderCanvas();
-        closeModal('loadProjectModal');
-        showToast('Проект загружен!','success');
-      });
+      State.tapProcessedImage = loadedImages.tapProcessedImage;
+      syncUIFromState();
+      renderCanvas();
+      closeModal('loadProjectModal');
+      showToast('Проект загружен!','success');
     }catch(err){
+      Object.assign(State, previousState);
+      try { syncUIFromState(); renderCanvas(); } catch(restoreErr) { console.error('Ошибка восстановления редактора:', restoreErr); }
+      console.error('Ошибка загрузки проекта:', err);
       showToast('Ошибка загрузки: '+err.message,'error');
     }
   };
+  reader.onerror = () => showToast('Не удалось прочитать файл проекта','error');
   reader.readAsText(file);
   e.target.value='';
 }
