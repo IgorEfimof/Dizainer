@@ -5995,9 +5995,9 @@ async function exportSingle(){
   const format = $('exportFormat').value;
   const quality = parseInt($('exportQuality').value)/100;
   const scale = parseFloat($('exportScale').value);
-  let filename = ($('exportFilename').value||'product-card').trim();
   const ext = format==='png'?'png':format==='webp'?'webp':'jpg';
-  if(!filename.endsWith('.'+ext)) filename += '.' + ext;
+  const baseName = sanitizeFilename($('exportFilename').value, 'product-card').replace(/\\.(png|jpe?g|webp)$/i, '');
+  const filename = (baseName || 'product-card') + '.' + ext;
   try {
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = Math.round(State.canvasW * scale);
@@ -6052,7 +6052,7 @@ async function batchExport(){
     const quality = parseInt($('exportQuality').value)/100;
     const mimeType = format==='png'?'image/png':format==='webp'?'image/webp':'image/jpeg';
     const ext = format==='png'?'png':format==='webp'?'webp':'jpg';
-    const baseName = ($('exportFilename').value||'product').trim();
+    const baseName = sanitizeFilename($('exportFilename').value, 'product');
     const tasks = [];
     State.selectedMPs.forEach(mpKey => {
       const cfg = MP_CONFIG[mpKey];
@@ -6112,6 +6112,17 @@ function renderForSize(w, h){
       resolve();
     });
   });
+}
+
+function sanitizeFilename(value, fallback='product-card'){
+  const cleaned = String(value || '')
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, '_')
+    .replace(/[\\u0000-\\u001f\\u007f]/g, '')
+    .replace(/\\s+/g, ' ')
+    .replace(/[. ]+$/g, '')
+    .slice(0, 100);
+  return cleaned || fallback;
 }
 
 function canvasToBlob(canvas, type, quality){
