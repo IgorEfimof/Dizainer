@@ -6118,8 +6118,8 @@ function sanitizeFilename(value, fallback='product-card'){
   const cleaned = String(value || '')
     .trim()
     .replace(/[\\/:*?"<>|]+/g, '_')
-    .replace(/[\\u0000-\\u001f\\u007f]/g, '')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/\s+/g, ' ')
     .replace(/[. ]+$/g, '')
     .slice(0, 100);
   return cleaned || fallback;
