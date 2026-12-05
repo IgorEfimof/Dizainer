@@ -3037,8 +3037,23 @@ function saveStateToLocalStorage() {
       refBgImageSrc: null,
     };
     localStorage.setItem(LS_STATE_KEY, JSON.stringify(stateToSave));
+    storageWarningShown = false;
   } catch(e) {
     console.warn('Failed to save state to localStorage', e);
+    if (!storageWarningShown) {
+      storageWarningShown = true;
+      const quotaExceeded = e && (
+        e.name === 'QuotaExceededError' ||
+        e.code === 22 ||
+        e.code === 1014
+      );
+      showToast(
+        quotaExceeded
+          ? 'Память браузера заполнена: автосохранение не сработало. Сохраните проект файлом.'
+          : 'Автосохранение не сработало. Сохраните проект файлом.',
+        'warning'
+      );
+    }
   }
 }
 
@@ -3140,6 +3155,7 @@ async function loadStateFromLocalStorage() {
 }
 
 let saveTimeout = null;
+let storageWarningShown = false;
 function scheduleStateSave() {
   if(saveTimeout) clearTimeout(saveTimeout);
   saveTimeout = setTimeout(() => saveStateToLocalStorage(), 500);
