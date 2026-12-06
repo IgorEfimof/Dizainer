@@ -6589,7 +6589,7 @@ document.addEventListener('keydown', e => {
     }
   }
   if(e.key === 'Escape'){
-    $('.modal-backdrop').forEach(m=>m.classList.remove('open'));
+    document.querySelectorAll('.modal-backdrop').forEach(m=>m.classList.remove('open'));
     stopFeedbackWallRefresh();
   }
 });
