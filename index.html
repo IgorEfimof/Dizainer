@@ -498,6 +498,7 @@ input,select,textarea,button{font-family:inherit;font-size:inherit;color:var(--t
 .vf-wall-reply{font-size:12px;line-height:1.5;padding-left:10px;border-left:2px solid var(--success)}
 .vf-wall-reply strong{display:block;font-size:11px;color:var(--success);margin-bottom:2px}
 .vf-wall-empty,.vf-wall-status{font-size:13px;color:var(--text-secondary);padding:12px 0}
+.vf-wall-refresh{align-self:flex-start;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);color:var(--text-primary);padding:7px 11px;font-size:12px;cursor:pointer;margin:-6px 0 12px}
 .vf-wall-form{border-top:1px solid var(--border-color);padding-top:15px;display:grid;gap:9px}
 .vf-wall-form label{font-size:12px;font-weight:600;color:var(--text-secondary)}
 .vf-wall-form select,.vf-wall-form textarea,.vf-wall-form input{width:100%;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-input);padding:10px;font-size:13px;color:var(--text-primary)}
@@ -2068,6 +2069,7 @@ input,select,textarea,button{font-family:inherit;font-size:inherit;color:var(--t
     <div class="modal__body">
       <p class="vf-wall-note">Общая лента идей и сообщений пользователей программы. Ваше сообщение увидят другие посетители. Email необязателен и никогда не публикуется.</p>
       <div class="vf-wall-status" id="vfWallStatus" role="status">Загружаем обсуждение…</div>
+      <button class="vf-wall-refresh" id="vfWallRefresh" type="button" onclick="loadFeedbackWall()">↻ Обновить ленту</button>
       <div class="vf-wall-list" id="vfWallList"></div>
       <form class="vf-wall-form" id="vfWallForm">
         <label for="vfWallType">Тема сообщения</label>
@@ -6463,9 +6465,19 @@ const VF_WALL_API = "https://vibefeedback-api.rromanov2023.workers.dev";
 const VF_WALL_PROJECT_ID = "ZmJhbLXbq180zSoeZO-Hi6Pr";
 const VF_WALL_TYPES = { idea: "Идея / улучшение", bug: "Ошибка", question: "Вопрос", praise: "Похвала" };
 
+let vfWallRefreshTimer=null;
+let vfWallLoading=false;
+function stopFeedbackWallRefresh(){
+  if(vfWallRefreshTimer!==null){clearInterval(vfWallRefreshTimer);vfWallRefreshTimer=null;}
+}
 function openFeedbackWall(){
   $("feedbackWallModal").classList.add("open");
   loadFeedbackWall();
+  stopFeedbackWallRefresh();
+  vfWallRefreshTimer=setInterval(()=>{
+    if($("feedbackWallModal").classList.contains("open"))loadFeedbackWall();
+    else stopFeedbackWallRefresh();
+  },30000);
 }
 function vfWallDate(value){
   const date = new Date(value);
@@ -6505,6 +6517,8 @@ function renderFeedbackWall(items){
   });
 }
 async function loadFeedbackWall(){
+  if(vfWallLoading)return;
+  vfWallLoading=true;
   const status=$("vfWallStatus");
   status.textContent="Загружаем обсуждение…";
   try{
@@ -6516,6 +6530,8 @@ async function loadFeedbackWall(){
   }catch(error){
     status.textContent="Не удалось подключиться к ленте. Попробуйте обновить её позже.";
     console.error("VibeFeedback feed:",error);
+  }finally{
+    vfWallLoading=false;
   }
 }
 $("vfWallForm").addEventListener("submit",async event=>{
@@ -6551,11 +6567,11 @@ $("vfWallForm").addEventListener("submit",async event=>{
 // MODALS
 // ================================================================
 function showHelpModal(){ $('helpModal').classList.add('open'); }
-function closeModal(id){ $(id).classList.remove('open'); }
+function closeModal(id){ $(id).classList.remove('open'); if(id==='feedbackWallModal')stopFeedbackWallRefresh(); }
 
 $$('.modal-backdrop').forEach(mb => {
   mb.addEventListener('click', e => {
-    if(e.target === mb) mb.classList.remove('open');
+    if(e.target === mb){ mb.classList.remove('open'); if(mb.id==='feedbackWallModal')stopFeedbackWallRefresh(); }
   });
 });
 
@@ -6573,7 +6589,8 @@ document.addEventListener('keydown', e => {
     }
   }
   if(e.key === 'Escape'){
-    $$('.modal-backdrop').forEach(m=>m.classList.remove('open'));
+    $('.modal-backdrop').forEach(m=>m.classList.remove('open'));
+    stopFeedbackWallRefresh();
   }
 });
 
