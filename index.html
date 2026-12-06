@@ -483,6 +483,29 @@ input,select,textarea,button{font-family:inherit;font-size:inherit;color:var(--t
   .status-bar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
   .panel{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 }
+
+/* VibeFeedback public discussion wall */
+.vf-wall-modal{max-width:760px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.vf-wall-modal .modal__body{overflow-y:auto;min-height:0}
+.vf-wall-note{font-size:12px;line-height:1.5;color:var(--text-secondary);margin-bottom:14px}
+.vf-wall-list{display:grid;gap:10px;margin-bottom:18px}
+.vf-wall-post{padding:13px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-body)}
+.vf-wall-post-head{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap}
+.vf-wall-kind{font-size:11px;font-weight:700;color:var(--primary);background:var(--primary-light);padding:4px 8px;border-radius:20px}
+.vf-wall-date{font-size:11px;color:var(--text-secondary)}
+.vf-wall-text{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.vf-wall-replies{border-top:1px solid var(--border-color);margin-top:10px;padding-top:9px;display:grid;gap:8px}
+.vf-wall-reply{font-size:12px;line-height:1.5;padding-left:10px;border-left:2px solid var(--success)}
+.vf-wall-reply strong{display:block;font-size:11px;color:var(--success);margin-bottom:2px}
+.vf-wall-empty,.vf-wall-status{font-size:13px;color:var(--text-secondary);padding:12px 0}
+.vf-wall-form{border-top:1px solid var(--border-color);padding-top:15px;display:grid;gap:9px}
+.vf-wall-form label{font-size:12px;font-weight:600;color:var(--text-secondary)}
+.vf-wall-form select,.vf-wall-form textarea,.vf-wall-form input{width:100%;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-input);padding:10px;font-size:13px;color:var(--text-primary)}
+.vf-wall-form textarea{min-height:88px;resize:vertical}
+.vf-wall-submit{border:0;border-radius:8px;background:var(--primary);color:white;padding:11px 16px;font-weight:700;cursor:pointer}
+.vf-wall-submit:disabled{opacity:.55;cursor:wait}
+@media(max-width:520px){.vf-wall-modal{max-height:94vh}.vf-wall-modal .modal__header{padding:12px}.vf-wall-modal .modal__body{padding:12px}}
+
 </style>
 </head>
 <body>
@@ -500,7 +523,7 @@ input,select,textarea,button{font-family:inherit;font-size:inherit;color:var(--t
     <button class="theme-btn" onclick="setTheme('neutral')" title="Нейтральная тема">☁️</button>
   </div>
   <div class="header__actions">
-    <a class="header__btn" href="https://vibefeedback.pages.dev/" target="_blank" rel="noopener noreferrer" title="Открыть VibeFeedback" aria-label="Открыть VibeFeedback" style="text-decoration:none">💬</a>
+    <button class="header__btn" type="button" onclick="openFeedbackWall()" title="Общая лента предложений" aria-label="Общая лента предложений">💬</button>
     <button class="header__btn" onclick="undo()" title="Отменить действие">↩️</button>
     <button class="header__btn" onclick="redo()" title="Повторить действие">↪️</button>
     <button class="header__btn" onclick="showHelpModal()" title="Справка">❓</button>
@@ -2031,6 +2054,35 @@ input,select,textarea,button{font-family:inherit;font-size:inherit;color:var(--t
         <div class="upload-text">Выберите файл проекта (.json)</div>
       </div>
       <button class="btn btn--secondary btn--full" style="margin-top:12px" onclick="saveProjectToFolder()">💾 Сохранить проект в папку (File System API)</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-backdrop" id="feedbackWallModal" role="dialog" aria-modal="true" aria-labelledby="feedbackWallTitle">
+  <div class="modal vf-wall-modal">
+    <div class="modal__header">
+      <div class="modal__title" id="feedbackWallTitle">💬 Обсуждение Dizainer</div>
+      <button class="modal__close" type="button" onclick="closeModal('feedbackWallModal')" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="modal__body">
+      <p class="vf-wall-note">Общая лента идей и сообщений пользователей программы. Ваше сообщение увидят другие посетители. Email необязателен и никогда не публикуется.</p>
+      <div class="vf-wall-status" id="vfWallStatus" role="status">Загружаем обсуждение…</div>
+      <div class="vf-wall-list" id="vfWallList"></div>
+      <form class="vf-wall-form" id="vfWallForm">
+        <label for="vfWallType">Тема сообщения</label>
+        <select id="vfWallType">
+          <option value="idea">Идея или улучшение</option>
+          <option value="bug">Сообщить об ошибке</option>
+          <option value="question">Вопрос</option>
+          <option value="praise">Похвала</option>
+        </select>
+        <label for="vfWallText">Сообщение</label>
+        <textarea id="vfWallText" maxlength="5000" minlength="3" required placeholder="Что хотелось бы улучшить в Dizainer?"></textarea>
+        <label for="vfWallEmail">Email для личного ответа (необязательно)</label>
+        <input id="vfWallEmail" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+        <button class="vf-wall-submit" id="vfWallSubmit" type="submit">Опубликовать сообщение</button>
+      </form>
     </div>
   </div>
 </div>
@@ -6403,6 +6455,96 @@ $('exportFormat')?.addEventListener('change', function(){
 
 $('exportFilename')?.addEventListener('input', function(){
   this.dataset.manual = 'true';
+});
+
+
+/* VibeFeedback: public product discussion wall */
+const VF_WALL_API = "https://vibefeedback-api.rromanov2023.workers.dev";
+const VF_WALL_PROJECT_ID = "ZmJhbLXbq180zSoeZO-Hi6Pr";
+const VF_WALL_TYPES = { idea: "Идея / улучшение", bug: "Ошибка", question: "Вопрос", praise: "Похвала" };
+
+function openFeedbackWall(){
+  $("feedbackWallModal").classList.add("open");
+  loadFeedbackWall();
+}
+function vfWallDate(value){
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"});
+}
+function vfWallNode(tag,className,text){
+  const node=document.createElement(tag);
+  if(className)node.className=className;
+  if(text!==undefined)node.textContent=text;
+  return node;
+}
+function renderFeedbackWall(items){
+  const list=$("vfWallList");
+  list.replaceChildren();
+  if(!items.length){
+    list.appendChild(vfWallNode("p","vf-wall-empty","Пока нет сообщений. Станьте первым, кто предложит улучшение!"));
+    return;
+  }
+  items.forEach(item=>{
+    const card=vfWallNode("article","vf-wall-post");
+    const head=vfWallNode("div","vf-wall-post-head");
+    head.appendChild(vfWallNode("span","vf-wall-kind",VF_WALL_TYPES[item.type]||"Сообщение"));
+    head.appendChild(vfWallNode("time","vf-wall-date",vfWallDate(item.created_at)));
+    card.appendChild(head);
+    card.appendChild(vfWallNode("p","vf-wall-text",item.text||""));
+    if(Array.isArray(item.replies)&&item.replies.length){
+      const replies=vfWallNode("div","vf-wall-replies");
+      item.replies.forEach(reply=>{
+        const entry=vfWallNode("div","vf-wall-reply");
+        entry.appendChild(vfWallNode("strong","",reply.author||"Команда"));
+        entry.appendChild(vfWallNode("span","",reply.message||""));
+        replies.appendChild(entry);
+      });
+      card.appendChild(replies);
+    }
+    list.appendChild(card);
+  });
+}
+async function loadFeedbackWall(){
+  const status=$("vfWallStatus");
+  status.textContent="Загружаем обсуждение…";
+  try{
+    const response=await fetch(VF_WALL_API+"/api/public/projects/"+encodeURIComponent(VF_WALL_PROJECT_ID)+"/feed",{method:"GET",cache:"no-store"});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось загрузить ленту");
+    renderFeedbackWall(Array.isArray(result.items)?result.items:[]);
+    status.textContent=result.items&&result.items.length? "Публичная лента пользователей Dizainer":"";
+  }catch(error){
+    status.textContent="Не удалось подключиться к ленте. Попробуйте обновить её позже.";
+    console.error("VibeFeedback feed:",error);
+  }
+}
+$("vfWallForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=$("vfWallSubmit");
+  const text=$("vfWallText").value.trim();
+  const email=$("vfWallEmail").value.trim();
+  if(text.length<3){$("vfWallText").focus();return;}
+  button.disabled=true;
+  button.textContent="Публикуем…";
+  try{
+    const response=await fetch(VF_WALL_API+"/api/public/projects/"+encodeURIComponent(VF_WALL_PROJECT_ID)+"/feed",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({type:$("vfWallType").value,text,email,page:location.pathname})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось опубликовать сообщение");
+    $("vfWallText").value="";
+    $("vfWallEmail").value="";
+    $("vfWallStatus").textContent="Сообщение опубликовано. Спасибо за предложение!";
+    await loadFeedbackWall();
+    $("vfWallStatus").textContent="Сообщение опубликовано. Спасибо за предложение!";
+  }catch(error){
+    $("vfWallStatus").textContent=error.message||"Ошибка отправки сообщения";
+  }finally{
+    button.disabled=false;
+    button.textContent="Опубликовать сообщение";
+  }
 });
 
 // ================================================================
