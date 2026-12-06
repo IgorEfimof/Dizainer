@@ -483,6 +483,16 @@ input,select,textarea,button{font-family:inherit;font-size:inherit;color:var(--t
   .status-bar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
   .panel{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 }
+
+/* VibeFeedback customer feedback dialog */
+.vf-feedback-overlay{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(15,23,42,.68);backdrop-filter:blur(5px)}
+.vf-feedback-overlay.open{display:flex}
+.vf-feedback-dialog{position:relative;width:min(560px,100%);height:min(760px,92dvh);background:var(--bg-surface);border:1px solid var(--border-color);border-radius:16px;box-shadow:var(--shadow-lg);overflow:hidden;display:flex;flex-direction:column}
+.vf-feedback-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border-color);font-weight:700;flex-shrink:0}
+.vf-feedback-close{width:32px;height:32px;border:0;border-radius:8px;background:var(--bg-body);color:var(--text-primary);font-size:20px;cursor:pointer}
+.vf-feedback-frame{display:block;width:100%;height:100%;min-height:0;border:0;background:#fff;flex:1}
+@media(max-width:600px){.vf-feedback-overlay{padding:0}.vf-feedback-dialog{width:100%;height:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}.vf-feedback-head{padding-top:calc(12px + env(safe-area-inset-top))}}
+
 </style>
 </head>
 <body>
@@ -500,7 +510,7 @@ input,select,textarea,button{font-family:inherit;font-size:inherit;color:var(--t
     <button class="theme-btn" onclick="setTheme('neutral')" title="Нейтральная тема">☁️</button>
   </div>
   <div class="header__actions">
-    <a class="header__btn" href="https://vibefeedback.pages.dev/" target="_blank" rel="noopener noreferrer" title="Открыть VibeFeedback" aria-label="Открыть VibeFeedback" style="text-decoration:none">💬</a>
+    <button class="header__btn" type="button" onclick="openVibeFeedback()" title="Оставить отзыв о Dizainer" aria-label="Оставить отзыв о Dizainer">💬</button>
     <button class="header__btn" onclick="undo()" title="Отменить действие">↩️</button>
     <button class="header__btn" onclick="redo()" title="Повторить действие">↪️</button>
     <button class="header__btn" onclick="showHelpModal()" title="Справка">❓</button>
@@ -6478,7 +6488,33 @@ window.addEventListener('DOMContentLoaded', async () => {
   console.log('🔧 ИСПРАВЛЕНО: масштаб, сдвиг X/Y, поворот — теперь читаются из DOM');
   console.log('☢️ ЯДЕРНАЯ ВЕРСИЯ v3.1: защита внутренних областей по карте расстояний');
 });
+
+/* VibeFeedback embedded customer feedback */
+function openVibeFeedback(){
+  const overlay=document.getElementById('vfFeedbackOverlay');
+  if(!overlay)return;
+  overlay.classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeVibeFeedback(){
+  const overlay=document.getElementById('vfFeedbackOverlay');
+  if(!overlay)return;
+  overlay.classList.remove('open');
+  document.body.style.overflow='';
+}
+document.addEventListener('keydown',function(event){
+  if(event.key==='Escape')closeVibeFeedback();
+});
 </script>
+
+
+<!-- VibeFeedback: отдельная встроенная форма отзывов о Dizainer -->
+<div class="vf-feedback-overlay" id="vfFeedbackOverlay" role="dialog" aria-modal="true" aria-label="Обратная связь о Dizainer" onclick="if(event.target===this)closeVibeFeedback()">
+  <div class="vf-feedback-dialog">
+    <div class="vf-feedback-head"><span>💬 Обратная связь о Dizainer</span><button class="vf-feedback-close" type="button" onclick="closeVibeFeedback()" aria-label="Закрыть">×</button></div>
+    <iframe class="vf-feedback-frame" title="Форма обратной связи VibeFeedback" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://vibefeedback.pages.dev/?project=ZmJhbLXbq180zSoeZO-Hi6Pr#embed" allow="clipboard-write"></iframe>
+  </div>
+</div>
 
 </body>
 </html>
