@@ -5,6 +5,11 @@
 **Dizainer** — профессиональные карточки товаров — прямо в браузере. Проект создан как самостоятельное браузерное приложение с акцентом на понятный интерфейс, практические инструменты и удобную работу на компьютерах и мобильных устройствах.
 
 <p align="center">
+  <a href="promo.html">✨ Посмотреть презентацию Dizainer</a> ·
+  <a href="index.html">Открыть программу</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/IgorEfimof/Dizainer"><img src="https://img.shields.io/badge/GitHub-Исходный_код-181717?style=for-the-badge&logo=github" alt="Исходный код на GitHub"></a>
   <img src="https://img.shields.io/badge/Интерфейс-адаптивный-2563eb?style=for-the-badge" alt="Адаптивный интерфейс">
 </p>
